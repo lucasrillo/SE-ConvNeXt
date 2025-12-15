@@ -27,7 +27,9 @@ def get_eval_transforms(image_size=224): # ImageneNet images have size 224
 # Download and extract Tiny ImageNet if not present
 def download_tiny_imagenet(data_dir="./data"):
     dataset_path = os.path.join(data_dir, "tiny-imagenet-200")
+    zip_path = os.path.join(data_dir, "tiny-imagenet-200.zip")
     
+    # If (final) dataset directory exists, skip download
     if os.path.exists(dataset_path):
         print(f"Dataset already exists at {dataset_path}")
         return dataset_path
@@ -35,11 +37,19 @@ def download_tiny_imagenet(data_dir="./data"):
     os.makedirs(data_dir, exist_ok=True)
     print("Downloading Tiny ImageNet-200")
     
-    url = "http://cs231n.stanford.edu/tiny-imagenet-200.zip"
-    zip_path = os.path.join(data_dir, "tiny-imagenet-200.zip")
-    
-    subprocess.run(["wget", "-q", url, "-O", zip_path], check=True)
+    # Download the zip file if not already present
+    if not os.path.exists(zip_path):
+        print("Zip file not found. Attempting download...")
+        url = "http://cs231n.stanford.edu/tiny-imagenet-200.zip"
+        subprocess.run(["wget", "-q", url, "-O", zip_path], check=True)
+    else:
+        print(f"Found existing zip file at {zip_path}. Skipping download.")
+
+    # Extract the zip file
+    print("Extracting Tiny ImageNet-200...")
     subprocess.run(["unzip", "-q", zip_path, "-d", data_dir], check=True)
+    
+    # Remove the zip file after extraction
     os.remove(zip_path)
     
     # Reorganize val folder to match ImageFolder format
