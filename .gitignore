@@ -6,3 +6,18 @@ __pycache__
 
 # VSCode
 .vscode/
+
+# Dataset
+data/
+
+# Results
+outputs/*
+!outputs/checkpoints
+!outputs/plots
+!outputs/results
+outputs/checkpoints/*
+!outputs/checkpoints/.gitkeep
+outputs/plots/*
+!outputs/plots/.gitkeep
+outputs/results/*
+!outputs/results/.gitkeep

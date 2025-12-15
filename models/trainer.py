@@ -60,7 +60,7 @@ def train_model(model, train_loader, val_loader, epochs, lr, weight_decay, devic
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
     
     history = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": [], "lr": []}
-    best_val_acc = 0
+    best_val_acc = -1
     
     print(f"\nTraining {name} for {epochs} epochs, lr={lr}")
     start_time = time.time()

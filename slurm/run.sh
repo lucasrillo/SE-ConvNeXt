@@ -4,8 +4,11 @@
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
+#SBATCH --account=f2025.coms.4240.01
+#SBATCH --partition=instruction
+#SBATCH --qos=instruction
 #SBATCH --gres=gpu:1
-#SBATCH --time=48:00:00
+#SBATCH --time=12:00:00
 #SBATCH --output=logs/%j.out
 #SBATCH --error=logs/%j.err
 
