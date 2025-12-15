@@ -1,0 +1,8 @@
+# Mac
+.DS_Store
+
+# Pycache
+__pycache__
+
+# VSCode
+.vscode/

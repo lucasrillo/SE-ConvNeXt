@@ -1,0 +1,127 @@
+import os
+import subprocess
+import torch
+from torch.utils.data import DataLoader, Subset, random_split
+from torchvision import datasets, transforms
+
+
+def get_train_transforms(image_size=224): # ImageneNet images have size 224
+    return transforms.Compose([
+        transforms.Resize(image_size),
+        transforms.RandomCrop(image_size, padding=8),
+        transforms.RandomHorizontalFlip(),
+        transforms.ToTensor(),
+        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), # ImageNet stats
+    ])
+
+
+def get_eval_transforms(image_size=224): # ImageneNet images have size 224
+    # No augmentation for validation/test
+    return transforms.Compose([
+        transforms.Resize(image_size),
+        transforms.CenterCrop(image_size),
+        transforms.ToTensor(),
+        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), # ImageNet stats
+    ])
+
+# Download and extract Tiny ImageNet if not present
+def download_tiny_imagenet(data_dir="./data"):
+    dataset_path = os.path.join(data_dir, "tiny-imagenet-200")
+    
+    if os.path.exists(dataset_path):
+        print(f"Dataset already exists at {dataset_path}")
+        return dataset_path
+    
+    os.makedirs(data_dir, exist_ok=True)
+    print("Downloading Tiny ImageNet-200")
+    
+    url = "http://cs231n.stanford.edu/tiny-imagenet-200.zip"
+    zip_path = os.path.join(data_dir, "tiny-imagenet-200.zip")
+    
+    subprocess.run(["wget", "-q", url, "-O", zip_path], check=True)
+    subprocess.run(["unzip", "-q", zip_path, "-d", data_dir], check=True)
+    os.remove(zip_path)
+    
+    # Reorganize val folder to match ImageFolder format
+    _reorganize_val_folder(dataset_path)
+    
+    print(f"Dataset ready at {dataset_path}")
+    return dataset_path
+
+
+# For Tiny ImageNet to match ImageNet structure
+def _reorganize_val_folder(dataset_path):
+    val_dir = os.path.join(dataset_path, "val")
+    annotations_file = os.path.join(val_dir, "val_annotations.txt")
+    
+    if not os.path.exists(annotations_file):
+        return # Already reorganized
+    
+    # Read annotations
+    with open(annotations_file) as f:
+        for line in f:
+            parts = line.strip().split('\t')
+            img_name, class_name = parts[0], parts[1]
+            
+            # Create class folder if needed
+            class_dir = os.path.join(val_dir, class_name)
+            os.makedirs(class_dir, exist_ok=True)
+            
+            # Move image
+            src = os.path.join(val_dir, "images", img_name)
+            dst = os.path.join(class_dir, img_name)
+            if os.path.exists(src):
+                os.rename(src, dst)
+    
+    # Cleanup
+    images_dir = os.path.join(val_dir, "images")
+    if os.path.exists(images_dir):
+        os.rmdir(images_dir)
+    os.remove(annotations_file)
+
+
+# Load Tiny ImageNet with train/val/test splits (split val into val and test)
+def load_data(data_dir="./data", image_size=224, batch_size=64, num_workers=4, subset_size=None, seed=42):
+    dataset_path = download_tiny_imagenet(data_dir)
+    
+    # Load training set
+    train_dataset = datasets.ImageFolder(
+        os.path.join(dataset_path, "train"),
+        transform=get_train_transforms(image_size)
+    )
+    
+    # Load and split validation set into val and test
+    full_val = datasets.ImageFolder(
+        os.path.join(dataset_path, "val"),
+        transform=get_eval_transforms(image_size)
+    )
+    val_size = int(0.8 * len(full_val)) # 80% val, 20% test
+    test_size = len(full_val) - val_size
+    generator = torch.Generator().manual_seed(seed)
+    val_dataset, test_dataset = random_split(full_val, [val_size, test_size], generator=generator)
+    
+    # If DEBUG mode, use subsets
+    if subset_size:
+        train_dataset = _make_subset(train_dataset, subset_size, seed)
+        val_dataset = _make_subset(val_dataset, subset_size, seed)
+        test_dataset = _make_subset(test_dataset, subset_size, seed)
+        print(f"Using {subset_size} samples per split (debug mode)")
+    
+    print(f"Train: {len(train_dataset)}, Val: {len(val_dataset)}, Test: {len(test_dataset)}")
+    
+    # Create loaders
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, 
+                              num_workers=num_workers, pin_memory=True)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False,
+                            num_workers=num_workers, pin_memory=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False,
+                             num_workers=num_workers, pin_memory=True)
+    
+    return train_loader, val_loader, test_loader
+
+
+# Create a random subset of a dataset
+def _make_subset(dataset, size, seed):
+    generator = torch.Generator().manual_seed(seed)
+    indices = torch.randperm(len(dataset), generator=generator)[:size].tolist()
+    return Subset(dataset, indices)

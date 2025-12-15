@@ -1,0 +1,119 @@
+import sys
+import os
+
+from models.model import count_parameters, count_se_params, create_model, freeze_early_stages
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import argparse
+import torch
+import numpy as np
+
+from config import DEBUG_CONFIG, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
+from models.dataset import load_data
+from models.trainer import save_results, train_model, evaluate
+from models.dataset import load_data
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--debug", action="store_true", help="Run quick test with small subset")
+    args = parser.parse_args()
+    
+    # Pick config
+    cfg = DEBUG_CONFIG if args.debug else PROD_CONFIG
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    
+    print("=" * 50)
+    print("SE-ConvNeXt Ablation Study")
+    print(f"Mode: {'DEBUG' if args.debug else 'PRODUCTION'}")
+    print(f"Device: {device}")
+    print(f"Batch size: {cfg['batch_size']}, Epochs: {cfg['epochs_frozen']}/{cfg['epochs_full']}")
+    print("=" * 50)
+    
+    # Set seeds
+    torch.manual_seed(SEED)
+    np.random.seed(SEED)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(SEED)
+    
+    # Load data
+    train_loader, val_loader, test_loader = load_data(
+        batch_size=cfg["batch_size"],
+        num_workers=cfg["num_workers"],
+        subset_size=cfg["subset_size"],
+        seed=SEED
+    )
+    
+    # Run all experiments
+    all_results = {}
+    
+    for exp_name, exp_cfg in EXPERIMENTS.items():
+        print(f"\n{'='*50}")
+        print(f"Experiment: {exp_name}")
+        print(f"{exp_cfg['description']}")
+        print("=" * 50)
+        
+        # Create model
+        model = create_model(exp_cfg["se_stages"], cfg["num_classes"], SE_REDUCTION)
+        
+        # Freeze early stages if needed
+        if exp_cfg["freeze_early"]:
+            freeze_early_stages(model)
+            epochs = cfg["epochs_frozen"]
+            lr = cfg["lr_frozen"]
+        else:
+            epochs = cfg["epochs_full"]
+            lr = cfg["lr_full"]
+        
+        # Print model info
+        total_params, trainable_params = count_parameters(model)
+        se_params = count_se_params(model)
+        print(f"Params: {total_params/1e6:.1f}M total, {trainable_params/1e6:.1f}M trainable")
+        print(f"SE params: {se_params:,}")
+        
+        # Train
+        history, best_val_acc = train_model(
+            model, train_loader, val_loader,
+            epochs=epochs, lr=lr, weight_decay=WEIGHT_DECAY,
+            device=device, save_dir="outputs/checkpoints", name=exp_name
+        )
+        
+        # Test with best model
+        model.load_state_dict(torch.load(f"outputs/checkpoints/{exp_name}_best.pt"))
+        model = model.to(device)
+        test_loss, test_acc = evaluate(model, test_loader, device)
+        print(f"Test accuracy: {100*test_acc:.1f}%")
+        
+        # Save results
+        all_results[exp_name] = {
+            "history": history,
+            "best_val_acc": best_val_acc,
+            "test_acc": test_acc,
+            "se_stages": exp_cfg["se_stages"],
+            "se_params": se_params,
+            "total_params": total_params,
+        }
+        
+        # Clean up GPU memory
+        del model
+        torch.cuda.empty_cache()
+    
+    # Save all results
+    save_results(all_results, "outputs/results/all_results.json")
+    
+    # Print summary
+    print("\n" + "=" * 50)
+    print("SUMMARY")
+    print("=" * 50)
+    baseline_acc = all_results["baseline"]["best_val_acc"]
+    
+    for name, res in all_results.items():
+        delta = res["best_val_acc"] - baseline_acc
+        delta_str = f"({100*delta:+.1f}%)" if name != "baseline" else ""
+        print(f"{name:12} - Val: {100*res['best_val_acc']:.1f}% {delta_str} - Test: {100*res['test_acc']:.1f}%")
+    
+    print("\nDone! Results saved to outputs/results/all_results.json")
+
+
+if __name__ == "__main__":
+    main()
