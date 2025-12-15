@@ -1,7 +1,6 @@
 import sys
 import os
 
-from models.model import count_parameters, count_se_params, create_model, freeze_early_stages
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import argparse
@@ -11,7 +10,7 @@ import numpy as np
 from config import DEBUG_CONFIG, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
 from models.dataset import load_data
 from models.trainer import save_results, train_model, evaluate
-from models.dataset import load_data
+from models.model import count_parameters, count_se_params, create_model, freeze_early_stages
 
 
 def main():
