@@ -7,7 +7,7 @@ import argparse
 import torch
 import numpy as np
 
-from config import DEBUG_CONFIG, LR, NUM_CLASSES, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
+from config import DEBUG_CONFIG, DROP_PATH_RATE, LABEL_SMOOTHING, LR, NUM_CLASSES, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
 from models.dataset import load_data
 from models.trainer import save_results, train_model, evaluate
 from models.model import count_parameters, count_se_params, create_model
@@ -53,7 +53,7 @@ def main():
         print("=" * 50)
         
         # Create model
-        model = create_model(exp_cfg["se_stages"], NUM_CLASSES, SE_REDUCTION)
+        model = create_model(exp_cfg["se_stages"], NUM_CLASSES, SE_REDUCTION, drop_path_rate=DROP_PATH_RATE)
         
         # Print model info
         total_params, trainable_params = count_parameters(model)
@@ -66,7 +66,8 @@ def main():
             history, best_val_acc = train_model(
                 model, train_loader, val_loader,
                 epochs=cfg["epochs"], lr=LR, weight_decay=WEIGHT_DECAY,
-                device=device, save_dir="outputs/checkpoints", name=exp_name
+                device=device, save_dir="outputs/checkpoints", name=exp_name,
+                label_smoothing=LABEL_SMOOTHING
             )
             
             # Test with best model

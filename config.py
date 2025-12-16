@@ -3,13 +3,13 @@ DEBUG_CONFIG = {
     "batch_size": 4,
     "epochs": 2,
     "num_workers": 0,
-    "subset_size": 100,
+    "subset_size": 8,
 }
 
 # Production mode (full dataset and more epochs)
 PROD_CONFIG = {
     "batch_size": 64,
-    "epochs": 20,
+    "epochs": 30,
     "num_workers": 4,
     "subset_size": None,
 }
@@ -22,6 +22,10 @@ SE_REDUCTION = 16
 DATASET="tiny-imagenet-200"
 LR=5e-5
 NUM_CLASSES=200
+
+# Regularization settings
+DROP_PATH_RATE = 0.2    # Helps prevents overfitting
+LABEL_SMOOTHING = 0.1   # Prevents overconfidence/exploding loss
 
 # Settings for each experiment
 EXPERIMENTS = {

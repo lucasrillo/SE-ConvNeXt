@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
-#SBATCH --time=12:00:00
+#SBATCH --time=24:00:00
 #SBATCH --mail-user=lucasnr@iastate.edu   # Email address
 #SBATCH --mail-type=BEGIN,END,FAIL
 #SBATCH --output=logs/%j.out

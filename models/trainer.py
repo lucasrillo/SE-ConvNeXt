@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from tqdm import tqdm
 
 # Train for one epocj, return loss and accuracy
-def train_one_epoch(model, loader, optimizer, device):
+def train_one_epoch(model, loader, optimizer, device, label_smoothing=0.0):
     model.train()
     total_loss = 0
     correct = 0
@@ -17,7 +17,7 @@ def train_one_epoch(model, loader, optimizer, device):
         
         optimizer.zero_grad()
         outputs = model(images)
-        loss = F.cross_entropy(outputs, labels)
+        loss = F.cross_entropy(outputs, labels, label_smoothing=label_smoothing)
         loss.backward()
         optimizer.step()
         
@@ -52,7 +52,7 @@ def evaluate(model, loader, device, label_mapping=None):
 
 
 # Training loop (saves best model, final model, training history)
-def train_model(model, train_loader, val_loader, epochs, lr, weight_decay, device, save_dir, name):
+def train_model(model, train_loader, val_loader, epochs, lr, weight_decay, device, save_dir, name, label_smoothing=0.0):
     model = model.to(device)
     
     optimizer = torch.optim.AdamW(
@@ -68,7 +68,7 @@ def train_model(model, train_loader, val_loader, epochs, lr, weight_decay, devic
     start_time = time.time()
     
     for epoch in range(epochs):
-        train_loss, train_acc = train_one_epoch(model, train_loader, optimizer, device)
+        train_loss, train_acc = train_one_epoch(model, train_loader, optimizer, device, label_smoothing)
         val_loss, val_acc = evaluate(model, val_loader, device)
         scheduler.step()
         

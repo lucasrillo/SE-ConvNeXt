@@ -57,8 +57,8 @@ class ConvNeXtBlockWithSE(nn.Module):
 #    num_classes: Number of output classes (for using subset of ImageNet)
 #    se_reduction: SE bottleneck reduction ratio
 #    keep_imagenet_head: If True, keep original 1000-class head
-def create_model(se_stages, num_classes, se_reduction=16, keep_imagenet_head=False):
-    model = timm.create_model('convnext_tiny.fb_in1k', pretrained=True)
+def create_model(se_stages, num_classes, se_reduction=16, keep_imagenet_head=False, drop_path_rate=0.0):
+    model = timm.create_model('convnext_tiny.fb_in1k', pretrained=True, drop_path_rate=drop_path_rate)
     
     stage_channels = [96, 192, 384, 768]
     

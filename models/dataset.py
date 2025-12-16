@@ -95,22 +95,33 @@ def _reorganize_val_folder(dataset_path):
 def load_data(data_dir="./data", image_size=224, batch_size=64, num_workers=4, subset_size=None, seed=42):
     dataset_path = download_tiny_imagenet(data_dir)
     
-    # Load training set
-    train_dataset = datasets.ImageFolder(
-        os.path.join(dataset_path, "train"),
-        transform=get_train_transforms(image_size)
-    )
+    # Define Transforms
+    train_transform = get_train_transforms(image_size)
+    eval_transform = get_eval_transforms(image_size)
     
-    # Load and split validation set into val and test
-    full_val = datasets.ImageFolder(
-        os.path.join(dataset_path, "val"),
-        transform=get_eval_transforms(image_size)
-    )
-    val_size = int(0.8 * len(full_val)) # 80% val, 20% test
-    test_size = len(full_val) - val_size
+    # Load the dataset twice (with train augs for train, eval augs for val)
+    train_dir = os.path.join(dataset_path, "train")
+    full_train_dataset_aug = datasets.ImageFolder(train_dir, transform=train_transform)
+    full_train_dataset_eval = datasets.ImageFolder(train_dir, transform=eval_transform)
+    
+    # Generate random indices (90% train, 10% val)
+    total_len = len(full_train_dataset_aug)
+    split_index = int(0.9 * total_len)
     generator = torch.Generator().manual_seed(seed)
-    val_dataset, test_dataset = random_split(full_val, [val_size, test_size], generator=generator)
+    indices = torch.randperm(total_len, generator=generator).tolist()
+    train_indices = indices[:split_index]
+    val_indices = indices[split_index:]
     
+    # Create Subsets
+    train_dataset = Subset(full_train_dataset_aug, train_indices)
+    val_dataset = Subset(full_train_dataset_eval, val_indices)
+    
+    # Use the official validation set as test set
+    test_dataset = datasets.ImageFolder(
+        os.path.join(dataset_path, "val"),
+        transform=eval_transform
+    )
+ 
     # If DEBUG mode, use subsets
     if subset_size:
         train_dataset = _make_subset(train_dataset, subset_size, seed)
