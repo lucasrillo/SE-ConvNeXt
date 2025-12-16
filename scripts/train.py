@@ -7,10 +7,10 @@ import argparse
 import torch
 import numpy as np
 
-from config import DEBUG_CONFIG, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
+from config import DEBUG_CONFIG, LR, NUM_CLASSES, PROD_CONFIG, EXPERIMENTS, SEED, WEIGHT_DECAY, SE_REDUCTION
 from models.dataset import load_data
 from models.trainer import save_results, train_model, evaluate
-from models.model import count_parameters, count_se_params, create_model, freeze_early_stages
+from models.model import count_parameters, count_se_params, create_model
 
 
 def main():
@@ -26,7 +26,7 @@ def main():
     print("SE-ConvNeXt Ablation Study")
     print(f"Mode: {'DEBUG' if args.debug else 'PRODUCTION'}")
     print(f"Device: {device}")
-    print(f"Batch size: {cfg['batch_size']}, Epochs: {cfg['epochs_frozen']}/{cfg['epochs_full']}")
+    print(f"Batch size: {cfg['batch_size']}, Epochs: {cfg['epochs']}, LR: {LR}")
     print("=" * 50)
     
     # Set seeds
@@ -36,7 +36,7 @@ def main():
         torch.cuda.manual_seed_all(SEED)
     
     # Load data
-    train_loader, val_loader, test_loader = load_data(
+    train_loader, val_loader, test_loader, label_mapping = load_data(
         batch_size=cfg["batch_size"],
         num_workers=cfg["num_workers"],
         subset_size=cfg["subset_size"],
@@ -53,16 +53,7 @@ def main():
         print("=" * 50)
         
         # Create model
-        model = create_model(exp_cfg["se_stages"], cfg["num_classes"], SE_REDUCTION)
-        
-        # Freeze early stages if needed
-        if exp_cfg["freeze_early"]:
-            freeze_early_stages(model)
-            epochs = cfg["epochs_frozen"]
-            lr = cfg["lr_frozen"]
-        else:
-            epochs = cfg["epochs_full"]
-            lr = cfg["lr_full"]
+        model = create_model(exp_cfg["se_stages"], NUM_CLASSES, SE_REDUCTION)
         
         # Print model info
         total_params, trainable_params = count_parameters(model)
@@ -70,17 +61,29 @@ def main():
         print(f"Params: {total_params/1e6:.1f}M total, {trainable_params/1e6:.1f}M trainable")
         print(f"SE params: {se_params:,}")
         
-        # Train
-        history, best_val_acc = train_model(
-            model, train_loader, val_loader,
-            epochs=epochs, lr=lr, weight_decay=WEIGHT_DECAY,
-            device=device, save_dir="outputs/checkpoints", name=exp_name
-        )
-        
-        # Test with best model
-        model.load_state_dict(torch.load(f"outputs/checkpoints/{exp_name}_best.pt"))
-        model = model.to(device)
-        test_loss, test_acc = evaluate(model, test_loader, device)
+        if exp_cfg["train"]:
+            # Train the model
+            history, best_val_acc = train_model(
+                model, train_loader, val_loader,
+                epochs=cfg["epochs"], lr=LR, weight_decay=WEIGHT_DECAY,
+                device=device, save_dir="outputs/checkpoints", name=exp_name
+            )
+            
+            # Test with best model
+            model.load_state_dict(torch.load(f"outputs/checkpoints/{exp_name}_best.pt"))
+            model = model.to(device)
+            test_loss, test_acc = evaluate(model, test_loader, device)
+            print(f"Test accuracy: {100*test_acc:.1f}%")
+        else:
+            # Just evaluate pretrained model (no training)
+            print("\nEvaluating pretrained model (no fine-tuning)")
+            model = create_model(exp_cfg["se_stages"], num_classes=1000, se_reduction=SE_REDUCTION, keep_imagenet_head=True)
+            model = model.to(device)
+            print("\nEvaluating pretrained model (no fine-tuning)")
+            val_loss, best_val_acc = evaluate(model, val_loader, device, label_mapping)
+            test_loss, test_acc = evaluate(model, test_loader, device, label_mapping)
+            history = None
+
         print(f"Test accuracy: {100*test_acc:.1f}%")
         
         # Save results
@@ -104,11 +107,11 @@ def main():
     print("\n" + "=" * 50)
     print("SUMMARY")
     print("=" * 50)
-    baseline_acc = all_results["baseline"]["best_val_acc"]
+    original_acc = all_results["original"]["best_val_acc"]
     
     for name, res in all_results.items():
-        delta = res["best_val_acc"] - baseline_acc
-        delta_str = f"({100*delta:+.1f}%)" if name != "baseline" else ""
+        delta = res["best_val_acc"] - original_acc
+        delta_str = f"({100*delta:+.1f}%)" if name != "original" else ""
         print(f"{name:12} - Val: {100*res['best_val_acc']:.1f}% {delta_str} - Test: {100*res['test_acc']:.1f}%")
     
     print("\nDone! Results saved to outputs/results/all_results.json")

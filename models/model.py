@@ -16,7 +16,7 @@ class SEBlock(nn.Module):
             nn.Sigmoid()
         )
         
-        nn.init.zeros_(self.fc[-2].weight) # Initialize to near-identity (output ~0.5 at start)
+        nn.init.zeros_(self.fc[-2].weight)  # Initialize to near-identity
     
     def forward(self, x):
         b, c, _, _ = x.shape
@@ -56,7 +56,8 @@ class ConvNeXtBlockWithSE(nn.Module):
 #    se_stages: List of 4 booleans (if True, add SE to stage i)
 #    num_classes: Number of output classes (for using subset of ImageNet)
 #    se_reduction: SE bottleneck reduction ratio
-def create_model(se_stages, num_classes, se_reduction=16):
+#    keep_imagenet_head: If True, keep original 1000-class head
+def create_model(se_stages, num_classes, se_reduction=16, keep_imagenet_head=False):
     model = timm.create_model('convnext_tiny.fb_in1k', pretrained=True)
     
     stage_channels = [96, 192, 384, 768]
@@ -73,20 +74,10 @@ def create_model(se_stages, num_classes, se_reduction=16):
             stage.blocks = new_blocks
     
     # Change classifier for num_classes
-    if num_classes != 1000:
+    if num_classes != 1000 and not keep_imagenet_head:
         model.head.fc = nn.Linear(model.head.fc.in_features, num_classes)
     
     return model
-
-
-# Freeze stem and first two stages
-def freeze_early_stages(model):
-    for param in model.stem.parameters():
-        param.requires_grad = False
-    for param in model.stages[0].parameters():
-        param.requires_grad = False
-    for param in model.stages[1].parameters():
-        param.requires_grad = False
 
 
 # Count total and trainable parameters

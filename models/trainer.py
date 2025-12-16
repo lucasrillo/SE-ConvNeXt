@@ -30,13 +30,15 @@ def train_one_epoch(model, loader, optimizer, device):
 
 # Evaluate model, return loss and accuracy
 @torch.no_grad()
-def evaluate(model, loader, device):
+def evaluate(model, loader, device, label_mapping=None):
     model.eval()
     total_loss = 0
     correct = 0
     total = 0
     
     for images, labels in tqdm(loader, desc="Evaluating", leave=False):
+        if label_mapping is not None:
+            labels = torch.tensor([label_mapping[l] for l in labels.tolist()], device=device)
         images, labels = images.to(device), labels.to(device)
         
         outputs = model(images)

@@ -8,6 +8,8 @@
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
 #SBATCH --time=12:00:00
+#SBATCH --mail-user=lucasnr@iastate.edu   # Email address
+#SBATCH --mail-type=BEGIN,END,FAIL
 #SBATCH --output=logs/%j.out
 #SBATCH --error=logs/%j.err
 

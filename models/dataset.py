@@ -3,6 +3,7 @@ import subprocess
 import torch
 from torch.utils.data import DataLoader, Subset, random_split
 from torchvision import datasets, transforms
+from timm.data import ImageNetInfo
 
 
 def get_train_transforms(image_size=224): # ImageneNet images have size 224
@@ -127,7 +128,10 @@ def load_data(data_dir="./data", image_size=224, batch_size=64, num_workers=4, s
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False,
                              num_workers=num_workers, pin_memory=True)
     
-    return train_loader, val_loader, test_loader
+    # Get mapping from Tiny ImageNet classes to ImageNet-1K classes
+    imagenet_mapping = get_label_mapping(dataset_path)
+    
+    return train_loader, val_loader, test_loader, imagenet_mapping
 
 
 # Create a random subset of a dataset
@@ -135,3 +139,18 @@ def _make_subset(dataset, size, seed):
     generator = torch.Generator().manual_seed(seed)
     indices = torch.randperm(len(dataset), generator=generator)[:size].tolist()
     return Subset(dataset, indices)
+
+
+# Map Tiny ImageNet class indices (0-199) to ImageNet-1K indices
+def get_label_mapping(dataset_path): 
+    # Get ImageNet-1K wnids from timm
+    info = ImageNetInfo()
+    imagenet_wnids = info.label_names() 
+    wnid_to_inet = {wnid: idx for idx, wnid in enumerate(imagenet_wnids)}
+    
+    # Get Tiny ImageNet wnids (folder names in sorted order, as ImageFolder uses)
+    train_dir = os.path.join(dataset_path, "train")
+    tiny_wnids = sorted(os.listdir(train_dir))
+    
+    # mapping[tiny_idx] = imagenet_idx
+    return [wnid_to_inet[wnid] for wnid in tiny_wnids]

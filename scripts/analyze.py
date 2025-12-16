@@ -20,8 +20,15 @@ def plot_accuracy_comparison(results, save_path):
     val_accs = [results[n]["best_val_acc"] * 100 for n in names]
     test_accs = [results[n]["test_acc"] * 100 for n in names]
     
-    # Color SE experiments differently
-    colors = ['#3498db' if results[n]["se_params"] == 0 else '#2ecc71' for n in names]
+    # Blue: baseline; green: with SE; gray: original
+    colors = []
+    for n in names:
+        if n == "original":
+            colors.append('gray')
+        elif results[n]["se_params"] == 0:
+            colors.append('blue')
+        else:
+            colors.append('green')
     
     # Validation accuracy
     ax1.bar(names, val_accs, color=colors)
@@ -47,9 +54,16 @@ def plot_accuracy_comparison(results, save_path):
 
 # Plot of training/validation loss and accuracy over epochs
 def plot_training_curves(results, save_path):
+    # Filter to only experiments with training history
+    trained = {n: r for n, r in results.items() if r["history"] is not None}
+    
+    if not trained:
+        print("No training history to plot")
+        return
+    
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
     
-    for name, res in results.items():
+    for name, res in trained.items():
         history = res["history"]
         epochs = range(1, len(history["train_loss"]) + 1)
         
@@ -84,15 +98,15 @@ def plot_training_curves(results, save_path):
 
 # Plot of accuracy gain vs SE parameters
 def plot_efficiency(results, save_path):
-    baseline_acc = results["baseline"]["best_val_acc"]
+    original_acc = results["original"]["best_val_acc"]
     
     # Filter to SE experiments only
     se_names = [n for n in results if results[n]["se_params"] > 0]
     se_params = [results[n]["se_params"] for n in se_names]
-    acc_gains = [(results[n]["best_val_acc"] - baseline_acc) * 100 for n in se_names]
+    acc_gains = [(results[n]["best_val_acc"] - original_acc) * 100 for n in se_names]
     
     fig, ax = plt.subplots(figsize=(8, 6))
-    ax.scatter(se_params, acc_gains, s=100, c='#2ecc71')
+    ax.scatter(se_params, acc_gains, s=100, c='green')
     
     for i, name in enumerate(se_names):
         ax.annotate(name, (se_params[i], acc_gains[i]), 
@@ -115,7 +129,7 @@ def print_summary(results):
     print("RESULTS SUMMARY")
     print("=" * 60)
     
-    baseline_acc = results["baseline"]["best_val_acc"]
+    original_acc = results["original"]["best_val_acc"]
     
     print(f"{'Experiment':<12} {'Val Acc':>10} {'Test Acc':>10} {'Delta':>10} {'SE Params':>12}")
     print("-" * 60)
@@ -123,10 +137,10 @@ def print_summary(results):
     for name, res in results.items():
         val_acc = res["best_val_acc"] * 100
         test_acc = res["test_acc"] * 100
-        delta = (res["best_val_acc"] - baseline_acc) * 100
+        delta = (res["best_val_acc"] - original_acc) * 100
         se_params = res["se_params"]
         
-        delta_str = f"{delta:+.1f}%" if name != "baseline" else "-"
+        delta_str = f"{delta:+.1f}%" if name != "original" else "-"
         print(f"{name:<12} {val_acc:>9.1f}% {test_acc:>9.1f}% {delta_str:>10} {se_params:>12,}")
     
     # Best experiment
