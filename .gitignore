@@ -1,24 +1,27 @@
 # Mac
 .DS_Store
 
-# Pycache
+# Python
 __pycache__
+venv/
 
 # VSCode
 .vscode/
 
-# Dataset
+# Dataset (downloaded by scripts/train.py)
 data/*
 !data/.gitkeep
 
-# Results
-outputs/*
-!outputs/checkpoints
-!outputs/plots
-!outputs/results
+# SLURM logs
+logs/
+
+# Model checkpoints (too large for git)
 outputs/checkpoints/*
 !outputs/checkpoints/.gitkeep
-outputs/plots/*
-!outputs/plots/.gitkeep
-outputs/results/*
-!outputs/results/.gitkeep
+
+# LaTeX build files
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out

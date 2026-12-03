@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=se_ablation
-#SBATCH --account=f2025.coms.4240.01
+#SBATCH --account=<your_account>
 #SBATCH --partition=instruction
 #SBATCH --qos=instruction
 #SBATCH --nodes=1
@@ -8,12 +8,13 @@
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
 #SBATCH --time=24:00:00
-#SBATCH --mail-user=lucasnr@iastate.edu   # Email address
+#SBATCH --mail-user=<your_email>
 #SBATCH --mail-type=BEGIN,END,FAIL
 #SBATCH --output=logs/%j.out
 #SBATCH --error=logs/%j.err
 
-# SE-ConvNeXt Ablation Study - ISU Nova Cluster
+# SE-ConvNeXt Ablation Study - written for ISU's Nova cluster.
+# Set the account, email, partition/qos and module names for your cluster.
 # 
 # Usage:
 #   sbatch slurm/run.sh          # Full training

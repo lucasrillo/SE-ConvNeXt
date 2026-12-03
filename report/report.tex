@@ -1,0 +1,204 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{iftex}
+\ifXeTeX % Times-like font when built with XeLaTeX/Tectonic; pdfLaTeX (e.g. Overleaf) is unaffected
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,
+    ItalicFont=texgyretermes-italic.otf, BoldItalicFont=texgyretermes-bolditalic.otf]
+\fi
+\ifCLASSINFOpdf
+
+\else
+\fi
+
+% correct bad hyphenation here
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+\begin{document}
+\title{Stage-Wise Analysis of Squeeze-and-Excitation Blocks in ConvNeXt}
+
+\author{Gabriel~Gomes Ferreira,~\IEEEmembership{gabferre@iastate.edu} and 
+        Lucas~Nerone Rillo,~\IEEEmembership{lucasnr@iastate.edu}% <-this % stops a space
+}
+
+% The paper headers
+\markboth{EE 5260 - Deep Learning: Theory and Practice}{}
+
+% make the title area
+\maketitle
+
+% As a general rule, do not put math, special symbols or citations
+% in the abstract or keywords.
+\begin{abstract}
+ConvNeXt shows that modernized convolutional networks can match the performance of vision transformers across many visual tasks. While recent work has proposed different channel-attention mechanisms for ConvNeXt, their practical impact and stage-wise behavior remains unclear. In this project, we conduct an ablation study analyzing the effect of adding Squeeze-and-Excitation (SE) blocks to different stages of a ConvNeXt-Tiny model. Using Tiny ImageNet, we compare multiple SE configurations and study how attention placement affects performance. Our results show that, despite substantial gains from fine-tuning, the addition of SE blocks provides only marginal improvements, suggesting that ConvNeXt’s existing architectural design already captures much of the global context that SE is intended to model.
+\end{abstract}
+
+
+% Note that keywords are not normally used for peerreview papers.
+\begin{IEEEkeywords}
+ConvNeXt, Deep Learning, Attention, Squeeze-and-Excitation.
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction}
+
+\IEEEPARstart{T}{he} ConvNeXt has shown that a modernized convolutional architecture can match the performance of vision transformers by incorporating updated design elements such as depthwise convolutions, inverted bottlenecks, GELU, and LayerNorm. These changes demonstrate that pure ConvNets remain competitive when equipped with contemporary architectural components. More recently, several works have proposed adding channel-attention mechanisms to ConvNeXt-style models in an attempt to further improve feature representation.
+
+One such mechanism is the Squeeze-and-Excitation (SE) block, which adaptively recalibrates channel-wise features with relatively low computational overhead. While SE blocks have been shown to be effective in earlier convolutional architectures, their impact within the ConvNeXt framework is not yet well understood. In particular, it remains unclear whether adding SE blocks provides meaningful benefits on top of ConvNeXt’s already modern design, and whether certain stages of the network benefit more from channel attention than others. Understanding these effects is important, as attention mechanisms increase model complexity and may offer diminishing returns if applied indiscriminately.
+
+In this project, we focus on analyzing the effect of adding SE blocks to different stages of a ConvNeXt-Tiny model. Through a controlled ablation study, we evaluate multiple SE placement strategies and compare their impact on performance. Our goal is to determine whether and where channel attention contributes measurable improvements in ConvNeXt, and to provide practical insight into how SE blocks should be used within this architecture.
+
+
+\hfill December 12, 2025
+
+\section{Related work}
+
+\begin{enumerate}
+    \item \textbf{"A ConvNet for the 2020s"} \cite{conv2022}: presents ConvNeXt, a pure ConvNet architecture that performs as well as visual transformers in visual tasks by incorporating transformer ideas such as depthwise convolutions, GELU activation, and LayerNorm. It provides the baseline ConvNeXt V1 architecture for our project.
+    
+    \item \textbf{"ConvNeXt V2: Co-designing and Scaling ConvNets with Masked Autoencoders"} \cite{convnextv2}: introduces Global Response Normalization (GRN), a form of channel attention through normalization that improves ConvNeXt performance.
+    
+    \item \textbf{"Squeeze-and-Excitation Networks"} \cite{SENet}: presents SE blocks, which adaptively recalibrate channel-wise features through a squeeze and excitation mechanism. This technique adds minimal computational overhead and improves accuracy on several architectures. It provides an alternative attention mechanism to GRN for us to explore in our project. SE blocks contain three stages. (1) Squeeze: a global average pooling to get channel statistics. (2) Excitation: two FC layers to learn channel importance, in which the first reduces the channel size by a factor $r$, and the second expands it back to the original channel size. (3) Scale: multiply input by learned channel weights
+    
+    \item \textbf{"Searching for MobileNetV3"} \cite{MobileNetV3}: presents techniques for mobile models, such as hard-swish activation function and efficient SE block integration. These techniques informed our initial project proposal and motivate future extensions of this project.
+    
+    \item \textbf{"Distilling the Knowledge in a Neural Network"} \cite{Hinton2015}: presents the knowledge distillation framework, which can be used to generate a smaller model that learns from a trained, larger model. This technique informed our initial project proposal and motivates future extensions of this project.
+\end{enumerate}
+
+\section{Contribution}
+
+\textbf{Research Questions:} 
+\begin{itemize}
+    % \item How do different channel attention mechanisms (SE blocks vs GRN) compare in ConvNeXt architectures?
+    % \item Which network stages benefit most from channel attention (early vs late)?
+    % \item Do efficient activations (h-swish) maintain performance when combined with attention?
+    % \item How does knowledge distillation interact with these architectural modifications?
+    \item How does the addition of Squeeze-and-Excitation (SE) blocks affect ConvNeXt performance?
+    \item Which ConvNeXt stages benefit most from channel attention (early vs. late)?
+\end{itemize}
+
+\textbf{Contributions:} 
+\begin{itemize}
+    \item \textbf{Stage-wise SE analysis}: we conduct a controlled ablation study evaluating the effect of adding SE blocks to different stages of a ConvNeXt-Tiny model.
+    \item \textbf{Empirical evaluation}: we analyze performance differences across multiple SE configurations using consistent training and evaluation settings.
+    \item \textbf{Practical insight}: we show that SE blocks provide limited gains in ConvNeXt, suggesting that its modern architectural design already captures much of the global context SE is intended to model.
+\end{itemize}
+
+\section{High-level implementation}
+
+We conducted an ablation study comparing the addition of Squeeze-and-Excitation (SE) blocks to different stages of a pretrained ConvNeXt-Tiny model. For that, we developed a custom wrapper which adds SE attention into existing ConvNeXt blocks between the MLP and the residual connection. In our experiments, we set $r$ (the SE reduction scale) to 16, in accordance with the original SE paper. \cite{SENet}
+
+For each SE block, we initialized the second linear layer (the expansion layer) to 0 so that the activation initially outputs $\text{Sigmoid}(0)=0.5$ instead of random noise. This technique is adapted from \cite{goyal2018}, who proposed initializing the last normalization layer of residual blocks to zero to make training more stable.
+
+Because the full ImageNet-1k dataset is not readily available online and we were not able to get access to it, we used Tiny ImageNet instead. This dataset is a widely used subset of the original ImageNet, containing 100,000 training images and 10,000 validation images uniformly distributed across 200 classes. All images have a reduced size of 64x64 pixels \cite{tinyimagenet}.
+
+Using Tiny ImageNet instead of ImageNet-1k created two obstacles: Tiny ImageNet images have lower resolution (64x64) than ConvNeXt's 224x224 input size (ImageNet-1k has varying resolution, but it averages to around 400x400 pixels) and the dataset contains less output classes than ImageNet-1k (200 instead of 1000). We deal with these issues by upscaling the initial input and reducing the head's size to 200, respectively.
+
+A third issue with Tiny ImageNet is that it contains a training/validation split, and we wanted a training/validation/testing split for our experiments. Usually, to achieve that, the validation would be divided into validation and testing sets. However, the Tiny ImageNet validation set is already small at 10,000 images, so instead we performed a 90/10 split on the larger 100,000 samples training set, obtaining 90,000 training and 10,000 validation samples from it. We then repurposed the original validation set for testing.
+
+We then conducted 5 experiments with these configurations: no SE blocks ($\text{baseline}$), SE blocks on stage 3 ($\text{se\_stage3}$), SE blocks on stage 4 ($\text{se\_stage4}$), SE blocks on stages 3 and 4 ($\text{se\_late}$), and SE blocks on all 4 stages ($\text{se\_all}$).
+
+In a first iteration of our experiment, anticipating high computational costs, we froze the first two stages of ConvNeXt during fine-tuning of $\text{se\_stage3}$, $\text{se\_stage4}$, and $\text{se\_late}$, hypothesizing that would lead to reduction of training time while having little effect on accuracy. We ran these 3 experiments for 30 epochs and the other 2 for only 20 epochs, because their computation would be more expensive. However, this led to an increase in validation loss and decrease in validation accuracy for the 3 experiments with partially frozen weights, while the 2 experiments with no frozen weights converged as expected (see Fig.~\ref{fig:training_1}).
+
+So, we decided to run a second iteration of our experiment with no frozen weights in any experiment. This time, all experiments behaved similarly, but we noticed two other problems. Our approach resulted in $100\%$ training accuracy, with the models learning to memorize every image in the dataset. Meanwhile, both validation loss and validation accuracy increased over time, suggesting the model was trying to force predictions with $100\%$ confidence instead of distributing the prediction across classes (see Fig.~\ref{fig:training_2}). To avoid these issues, we added two regularization techniques. First, we increased the drop path rate from 0 (timm's default, used in the first two iterations) to 0.2, addressing the memorization issue. Second, we added label smoothing to change the target prediction from 1.0 to 0.9, addressing the rising loss and rising validation problem.
+
+With these changes, we ran a third and final iteration of our experiment. We set weight decay to 0.05, learning rate to $5\cdot 10^{-5}$, batch size to 64, and number of epochs to 30 to all 5 experiments. We also ran a sixth experiment on the original ConvNeXt-Tiny model ($\text{original}$). While $\text{baseline}$ was fine-tuned with all the techniques described above and had a reduced head size to 200, $\text{original}$ did not go through any additional training and maintained its head size of 1000. We directly calculated $\text{original}$'s Top-1 accuracy on the validation and testing datasets and used the results for comparison with the 5 fine-tuned experiments.
+
+During training of the 5 fine-tuned experiments, we saved the resulting weights of two epochs, the final one and the one with the best Top-1 validation accuracy. The final one is kept so that the model can be trained for additional epochs if needed, while the best one is kept to calculate the Top-1 test accuracy.
+
+We ran our experiments on an NVIDIA A100 80GB GPU at the Iowa State University's Nova cluster, a job that had a total runtime of around 12 hours and 30 minutes.
+
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=2.5in]{images/training_1.png}
+\caption{\textbf{Iteration 1:} Freezing early stages on $\text{se\_stage3}$, $\text{se\_stage4}$, and $\text{se\_late}$ experiments led to increasing of validation loss and smaller accuracy }
+\label{fig:training_1}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=2.5in]{images/training_2.png}
+\caption{\textbf{Iteration 2:} without the proper regularization techniques, the model memorized the training dataset and gave hard predictions, leading to vanishing training loss and increasing validation loss, despite validation accuracy convergence   }
+\label{fig:training_2}
+\end{figure}
+
+\section{Results}
+As shown in Fig.~\ref{fig:training_1}, in the first iteration of our experiment, the 3 experiments with frozen weights in the early stages had higher, increasing validation loss and significantly smaller validation accuracy when compared to the 2 experiments with no frozen weights. We believe a possible reason for that is having fine-tuned the model on the Tiny ImageNet, while the original ConvNeXt-Tiny was trained on ImageNet-1k. That is, if we had used ImageNet-1k for fine-tuning, for which the early stage weights had already been optimized, freezing those weights might have worked.
+
+As shown in Fig.~\ref{fig:training_2},  in the second iteration of our experiment, all 5 experiments behaved similarly, fixing the major problem of the first iteration. However, training accuracy reaches $100\%$ and training loss converges to 0 for all experiments. Meanwhile, although validation accuracy increases and converges over time, counterintuitively, validation loss starts to increase after about 5 epochs. These results suggest the models learned to memorize the training dataset and were being rewarded on high confidence predictions, which led us to increase the drop path rate and add label smoothing.
+
+In the third and final iteration of our experiment (see Fig.~\ref{fig:training_3}), we see the desired behavior for all training and validation curves: all curves converge; training loss diminishes over time but never reaches 0; training accuracy increases but never reaches $100\%$; validation loss diminishes; validation accuracy increases. This suggests that our experiment would not benefit from additional epochs and that there are no major flaws in its architecture.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=2.5in]{images/training_3.png}
+\caption{\textbf{Iteration 3:} all curves converge nicely  }
+\label{fig:training_3}
+\end{figure}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=2.5in]{images/accuracy_comparison.png}
+\caption{All fine-tuned models significantly outperform the original ConvNeXt-Tiny}
+\label{fig:accuracy_comparison}
+\end{figure}
+\begin{table}[!t]
+\caption{Performance Comparison of SE Block Configurations}
+\label{tab:results}
+\centering
+\begin{tabular}{lcccc}
+\hline
+\textbf{Experiment} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Delta (Val)}& \textbf{SE Params} \\
+\hline
+original   & 51.6\% & 50.9\% & ---      & 0         \\
+baseline   & 89.1\% & 88.3\% & +37.5\%  & 0         \\
+se\_stage3 & 88.8\% & 88.3\% & +37.2\%  & 165,888   \\
+se\_stage4 & 88.9\% & 88.3\% & +37.3\%  & 221,184   \\
+se\_late   & 88.7\% & 88.0\% & +37.1\%  & 387,072   \\
+se\_all    & 88.6\% & 88.3\% & +37.0\%  & 404,352   \\
+\hline
+\end{tabular}
+\end{table}
+Moreover, as we can see in Fig.~\ref{fig:accuracy_comparison} and Table~\ref{tab:results},  all 5 fine-tuned models greatly outperform the original one, with $\text{baseline}$ achieving impressive $88.3\%$ test accuracy while the $\text{original}$'s one was just $50.9\%$. This demonstrates that the implemented fine-tuning method is algorithmically sound. Meanwhile, the underperformance of the $\text{original}$ model is expected, as the original ConvNeXt models were trained to identify a larger number of classes and optimized for higher resolution images, while our fine-tuned ones were optimized for the smaller, less diverse Tiny ImageNet dataset.
+
+That said, it is important to note that there is little result variation across all 5 experiments, with a $0.3\%$ test accuracy difference from the best to the worst performing one. This indicates that SE blocks cause little to no impact in performance for ConvNeXt models. We believe this is due to some of ConvNeXt's modern architecture choices such as inverted bottleneck and depthwise convolutions, which already capture the global context that SE is designed to provide.
+
+\section{Lessons learned}
+One important lesson from this project is that modern architectures like ConvNeXt are already highly optimized, and adding additional components does not necessarily lead to meaningful performance gains. Although SE blocks have been effective in earlier convolutional networks, our results show that their impact on ConvNeXt is limited, especially when considering the added complexity.
+
+Another key lesson is the importance of careful experimental design when fine-tuning pretrained models on a different dataset. Freezing early stages, which is often effective when the source and target datasets are similar, led to poor convergence in our initial experiments. This highlighted how differences in dataset size, resolution, and class distribution can significantly affect fine-tuning behavior.
+
+We also learned that strong regularization is necessary when working with relatively small datasets such as Tiny ImageNet. Without proper regularization, the models quickly memorized the training data, resulting in overconfident predictions and increasing validation loss. Techniques such as increased drop path and label smoothing were essential to stabilize training and obtain meaningful results.
+
+Overall, this project reinforced the value of iterative experimentation and ablation studies. Observing failures, adjusting the setup, and re-running experiments were crucial steps in understanding the behavior of attention mechanisms in ConvNeXt and in reaching reliable conclusions.
+
+\section{Evaluation}
+
+\subsection{Was the project successful?}
+
+Yes, the project was successful in meeting its stated goals. We set out to analyze whether adding SE blocks to ConvNeXt provides meaningful performance improvements and to understand which network stages benefit most from channel attention. Through a controlled ablation study, we were able to isolate the effect of SE blocks and evaluate their impact across different configurations.
+
+While SE blocks did not lead to significant accuracy improvements, this outcome is still valuable. The results suggest that ConvNeXt’s modern architectural design already captures much of the global context that SE is intended to model. Additionally, the project successfully demonstrated a stable and reproducible experimental pipeline, including careful regularization and dataset adaptation, which supports the validity of our conclusions.
+
+\subsection{Strengths and Weaknesses}
+
+\textbf{Strengths.} A key strength of this project is the clear experimental design. By modifying only one component at a time and keeping training conditions consistent, we ensured that observed differences could be attributed to the presence and placement of SE blocks. The stage-wise ablation provided detailed insight into where channel attention is most effective, and the iterative approach helped identify and correct training instabilities. The results are well supported by quantitative metrics and learning curves.
+
+\textbf{Weaknesses.} The main limitation of this work is the use of Tiny ImageNet instead of the full ImageNet-1K dataset. Although Tiny ImageNet is widely used, its lower resolution and smaller number of classes may limit the generalizability of the findings. In addition, the study focuses only on SE blocks and does not evaluate other attention mechanisms, which could provide further context for comparison. Finally, due to time and resource constraints, the experiments were limited to ConvNeXt-Tiny, and larger model variants were not explored.
+
+\section{Possible Directions for Future Work}
+
+Several directions from the original project proposal remain open for future exploration. First, a direct comparison between different channel-attention mechanisms, such as SE blocks and GRN, would provide a more complete understanding of attention design choices within ConvNeXt architectures.
+
+Second, efficient activation functions, such as h-swish, could be studied in combination with attention mechanisms to evaluate whether they offer improved accuracy–efficiency tradeoffs. Third, knowledge distillation could be explored as a way to transfer knowledge from larger ConvNeXt models to smaller variants, potentially improving performance without increasing inference cost.
+
+Finally, extending the experiments to the full ImageNet-1K dataset and to larger ConvNeXt variants would help validate whether the conclusions observed in this work generalize to higher-resolution data and more complex models. Together, these directions would build upon the foundation established in this project and complete the broader research agenda initially proposed.
+
+% use section* for acknowledgment
+\section*{Acknowledgment}
+The authors would like to thank Professor Cheng Wang and the course teaching assistant Sohan Mugdho for organizing and delivering the EE 5260 course. The lectures, course materials, and assignments provided the foundational knowledge and structure that supported the development of this project.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
